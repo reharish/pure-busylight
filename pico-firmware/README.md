@@ -1,32 +1,48 @@
-# Raspberry Pi Pico H DIY Busylight for Zoho Cliq
+# Pure Busylight Firmware
 
-This folder contains the complete, ready-to-flash CircuitPython firmware for the **Raspberry Pi Pico H** DIY Busylight.
+CircuitPython firmware that turns a Raspberry Pi Pico (or any native-USB CircuitPython board) into a configurable 64-byte USB HID busylight.
 
----
+By default it emulates a Kuando Busylight (`0x27BB:0x3BCD`), so any WebHID or desktop app that supports standard busylights can drive it without custom drivers. Everything—USB identity, packet patterns, timeouts, and LED pins—lives in [`config.py`](config.py).
 
-## 📁 Maintained Firmware Files
+## Files
 
-- 📄 [`pico-firmware/boot.py`](file:///home/harish/Harish/temp/pure-busylight/pico-firmware/boot.py): Sets USB VID/PID (`0x27BB:0x3BCD`), configures 64-byte HID descriptors, and disables USB mass storage auto-mounting (`CIRCUITPY`).
-- 📄 [`pico-firmware/code.py`](file:///home/harish/Harish/temp/pure-busylight/pico-firmware/code.py): Decodes Zoho Cliq raw payloads and controls LED behavior:
-  - **Available for Collab**: Solid ON
-  - **Busy / Engaged**: Blinks every 0.5s (0.25s ON, 0.25s OFF)
-  - **Away / Offline**: OFF
+- [`config.py`](config.py) — Edit this to change `VENDOR_ID`, `PRODUCT_ID`, `PRODUCT_NAME`, status byte prefixes (`BUSY`, `AWAY`, `AVAILABLE`), `HEARTBEAT_TIMEOUT`, and physical LED pin numbers.
+- [`boot.py`](boot.py) — Applies the USB identity from `config.py`, exposes the 64-byte HID descriptor (Report ID 0), and hides the `CIRCUITPY` drive on normal boots.
+- [`code.py`](code.py) — Reads incoming HID output reports, matches them against `config.py`, and drives the Red, Yellow, and Green LEDs.
 
 ---
 
-## 🔌 USB Drive Auto-Mount Control & Failsafe
+## Setup
 
-To keep your system clean, `CIRCUITPY` mass storage drive **will not auto-mount** when connected to USB.
+1. Install CircuitPython on your Pico and copy `config.py`, `boot.py`, and `code.py` onto the `CIRCUITPY` drive.
+2. Adjust [`config.py`](config.py) if your app uses different VID/PID values, packet prefixes, or GPIO pins.
+3. Unplug and replug the USB cable so `boot.py` re-enumerates the device with the new USB identity.
 
-### How to re-enable `CIRCUITPY` drive for editing:
-- **Option 1 (Hardware Pin)**: Connect **GP15** pin to **GND** while plugging into USB. The `CIRCUITPY` drive will mount for editing.
-- **Option 2 (Safe Mode)**: Press the Pico H reset button twice quickly (or double-tap `BOOTSEL`) to force Safe Mode.
+### Linux Permissions (WebHID)
 
----
+Linux restricts `/dev/hidraw*` devices to root by default. To let browsers access the device, create `/etc/udev/rules.d/99-busylight.rules`:
 
-## 🛡️ WebHID Linux Permissions Rule
-
-Ensure `/etc/udev/rules.d/99-busylight.rules` contains:
 ```udev
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="27bb", ATTRS{idProduct}=="3bcd", MODE="0666", TAG+="uaccess"
 ```
+
+Then reload udev rules and replug the Pico:
+
+```bash
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+---
+
+## Accessing `CIRCUITPY` Again
+
+`boot.py` disables the USB mass-storage drive by default so `CIRCUITPY` doesn't pop up every time you plug it in.
+
+- **Hardware jumper**: Connect **Pin 20 (`GP15`)** to **GND** (e.g., Pin 18) while plugging in USB to mount `CIRCUITPY`.
+- **Serial REPL**: Connect to `/dev/ttyACM0` at `115200` baud to inspect `[HID PACKET]` logs or update files directly.
+
+---
+
+## Testing Without Hardware
+
+If you want to test HID traffic before flashing a board, run [`../simulate.py`](../simulate.py) on Linux with USB/IP (`vhci_hcd`).
