@@ -2,8 +2,6 @@
 
 CircuitPython firmware that turns a Raspberry Pi Pico (or any native-USB CircuitPython board) into a configurable 64-byte USB HID busylight.
 
-By default it emulates a Kuando Busylight (`0x27BB:0x3BCD`), so any WebHID or desktop app that supports standard busylights can drive it without custom drivers. Everything—USB identity, packet patterns, timeouts, and LED pins—lives in [`config.py`](config.py).
-
 ## Files
 
 - [`config.py`](config.py) — Edit this to change `VENDOR_ID`, `PRODUCT_ID`, `PRODUCT_NAME`, status byte prefixes (`BUSY`, `AWAY`, `AVAILABLE`), `HEARTBEAT_TIMEOUT`, and physical LED pin numbers.
